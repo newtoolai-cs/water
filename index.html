@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HydroScan</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #8a8a8a;
+    --line: #ececec;
+    --accent: #4a90e2;
+    --accent-soft: #d6e6f7;
+    --water: #7ab8ea;
+    --water-deep: #4a90e2;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .app {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: max(env(safe-area-inset-top), 24px) 28px max(env(safe-area-inset-bottom), 28px);
+    gap: 24px;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand {
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .date {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ---------- Stage ---------- */
+  main {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .readout {
+    text-align: center;
+  }
+  .readout .num {
+    font-size: 64px;
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--text);
+  }
+  .readout .num .pct-sym {
+    font-size: 32px;
+    color: var(--muted);
+    font-weight: 300;
+    margin-left: 2px;
+  }
+  .readout .label {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+  .stage svg.body {
+    width: auto;
+    height: 100%;
+    max-height: 320px;
+    max-width: 200px;
+    display: block;
+  }
+
+  /* ---------- Bottom panel ---------- */
+  .panel {
+    display: grid;
+    gap: 22px;
+  }
+
+  .fp-wrap {
+    display: grid;
+    place-items: center;
+  }
+  .fp-scanner {
+    position: relative;
+    width: 96px; height: 96px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: grid; place-items: center;
+    cursor: pointer;
+    appearance: none;
+    padding: 0;
+    transition: border-color .25s ease, transform .15s ease, background .25s ease;
+    touch-action: none;
+  }
+  .fp-scanner:hover { border-color: #d8d8d8; }
+  .fp-scanner:active { transform: scale(0.97); }
+  .fp-scanner.scanning {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .fp-scanner.success {
+    border-color: #6bbf8a;
+    background: #e7f4ec;
+  }
+
+  .fp-svg {
+    width: 44px; height: 56px;
+    overflow: visible;
+  }
+  .fp-lines path {
+    fill: none;
+    stroke: #c4c4c4;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    transition: stroke .2s ease;
+  }
+  .fp-scanner.scanning .fp-lines path {
+    animation: fpPulse 1.4s ease-in-out infinite;
+  }
+  .fp-lines path:nth-child(1) { animation-delay: 0.00s; }
+  .fp-lines path:nth-child(2) { animation-delay: 0.08s; }
+  .fp-lines path:nth-child(3) { animation-delay: 0.16s; }
+  .fp-lines path:nth-child(4) { animation-delay: 0.24s; }
+  .fp-lines path:nth-child(5) { animation-delay: 0.32s; }
+  .fp-lines path:nth-child(6) { animation-delay: 0.40s; }
+  .fp-lines path:nth-child(7) { animation-delay: 0.48s; }
+  .fp-lines path:nth-child(8) { animation-delay: 0.56s; }
+  @keyframes fpPulse {
+    0%, 100% { stroke: #c4c4c4; }
+    50%      { stroke: var(--accent); }
+  }
+  .fp-scanner.success .fp-lines path {
+    stroke: #6bbf8a;
+    animation: none;
+  }
+
+  .fp-label {
+    margin-top: 14px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ---------- Status text ---------- */
+  .status {
+    text-align: center;
+  }
+  .status h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .status p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* ---------- Stats ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .stat {
+    text-align: center;
+    padding: 14px 4px;
+    border-right: 1px solid var(--line);
+  }
+  .stat:last-child { border-right: none; }
+  .stat .v {
+    font-weight: 500;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .stat .k {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ---------- Buttons ---------- */
+  .actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  button.btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, transform .12s ease;
+    touch-action: manipulation;
+  }
+  button.btn:hover { border-color: #d0d0d0; }
+  button.btn:active { transform: scale(0.98); }
+  button.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity .25s ease, transform .25s ease;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .disclaimer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  @media (max-height: 700px) {
+    .readout .num { font-size: 52px; }
+    .readout .num .pct-sym { font-size: 26px; }
+    .stage svg.body { max-height: 240px; }
+    .fp-scanner { width: 84px; height: 84px; }
+    .fp-svg { width: 38px; height: 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">HydroScan</div>
+  </header>
+
+  <main>
+    <div class="readout">
+      <div class="num"><span id="pct">—</span><span class="pct-sym">%</span></div>
+      <div class="label" id="pctLabel">Hydration</div>
+    </div>
+
+    <div class="stage">
+      <svg class="body" viewBox="0 0 200 320" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <clipPath id="bodyClip">
+            <path d="
+              M100 18
+              C 116 18, 128 30, 128 46
+              C 128 60, 120 70, 112 74
+              L 138 90
+              C 154 96, 162 112, 162 132
+              L 162 180
+              C 162 188, 156 192, 150 192
+              L 142 192
+              L 146 290
+              C 146 300, 138 306, 130 306
+              L 116 306
+              C 110 306, 106 302, 106 296
+              L 102 210
+              L 98 210
+              L 94 296
+              C 94 302, 90 306, 84 306
+              L 70 306
+              C 62 306, 54 300, 54 290
+              L 58 192
+              L 50 192
+              C 44 192, 38 188, 38 180
+              L 38 132
+              C 38 112, 46 96, 62 90
+              L 88 74
+              C 80 70, 72 60, 72 46
+              C 72 30, 84 18, 100 18 Z"/>
+          </clipPath>
+        </defs>
+
+        <g clip-path="url(#bodyClip)">
+          <rect width="200" height="320" fill="#f0f0f0"/>
+          <g id="waterGroup" style="transform: translateY(320px); transition: transform 1.2s cubic-bezier(.2,.8,.2,1);">
+            <rect x="-10" y="0" width="220" height="320" fill="#7ab8ea"/>
+          </g>
+        </g>
+
+        <path d="
+          M100 18
+          C 116 18, 128 30, 128 46
+          C 128 60, 120 70, 112 74
+          L 138 90
+          C 154 96, 162 112, 162 132
+          L 162 180
+          C 162 188, 156 192, 150 192
+          L 142 192
+          L 146 290
+          C 146 300, 138 306, 130 306
+          L 116 306
+          C 110 306, 106 302, 106 296
+          L 102 210
+          L 98 210
+          L 94 296
+          C 94 302, 90 306, 84 306
+          L 70 306
+          C 62 306, 54 300, 54 290
+          L 58 192
+          L 50 192
+          C 44 192, 38 188, 38 180
+          L 38 132
+          C 38 112, 46 96, 62 90
+          L 88 74
+          C 80 70, 72 60, 72 46
+          C 72 30, 84 18, 100 18 Z"
+          fill="none" stroke="#d0d0d0" stroke-width="1.5"/>
+      </svg>
+    </div>
+  </main>
+
+  <section class="panel">
+    <div class="fp-wrap">
+      <button class="fp-scanner" id="fp" aria-label="Place finger to scan">
+        <svg class="fp-svg" viewBox="0 0 100 120" aria-hidden="true">
+          <g class="fp-lines">
+            <path d="M14 56 Q 50 6  86 56"/>
+            <path d="M20 70 Q 50 22 80 70"/>
+            <path d="M26 82 Q 50 38 74 82"/>
+            <path d="M32 92 Q 50 54 68 92"/>
+            <path d="M38 100 Q 50 70 62 100"/>
+            <path d="M44 106 Q 50 86 56 106"/>
+            <path d="M40 50 Q 50 40 60 50"/>
+            <path d="M30 64 Q 50 30 70 64"/>
+          </g>
+        </svg>
+      </button>
+      <div class="fp-label" id="fpLabel">Place finger to scan</div>
+    </div>
+
+    <div class="status">
+      <h2 id="title">Ready when you are</h2>
+      <p id="subtitle">Tap the scanner to check your hydration level.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="signalV">—</div><div class="k">Signal</div></div>
+      <div class="stat"><div class="v" id="bpmV">—</div><div class="k">Pulse</div></div>
+      <div class="stat"><div class="v">2.5L</div><div class="k">Goal</div></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="disclaimer">For entertainment only — not a medical device.</div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fp = $('fp');
+  const fpLabel = $('fpLabel');
+  const resetBtn = $('resetBtn');
+  const pctEl = $('pct');
+  const pctLabel = $('pctLabel');
+  const title = $('title');
+  const subtitle = $('subtitle');
+  const signalV = $('signalV');
+  const bpmV = $('bpmV');
+  const waterGroup = $('waterGroup');
+  const toast = $('toast');
+
+  const SCAN_MS = 4500;
+  let scanning = false;
+  let rafId = null;
+  let scanStart = 0;
+  let sessionSeed = Math.random();
+
+  function showToast(msg, ms = 1800) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('show'), ms);
+  }
+
+  function setFill(pct) {
+    const clamped = Math.max(0, Math.min(100, pct));
+    const ty = 320 - (clamped / 100) * 320;
+    waterGroup.style.transform = `translateY(${ty}px)`;
+    pctEl.textContent = `${Math.round(clamped)}`;
+  }
+
+  function setStatus(t, s) {
+    title.textContent = t;
+    subtitle.textContent = s;
+  }
+
+  function generateScore() {
+    // Fresh roll each scan across the full range so all verdicts are reachable.
+    // Range 30..96 covers Dehydrated → Hydrated.
+    return Math.round(30 + Math.random() * 66);
+  }
+  function generateBpm() {
+    return Math.round(64 + Math.random() * 26);
+  }
+
+  function startScan() {
+    if (scanning) return;
+    scanning = true;
+    scanStart = performance.now();
+    fp.classList.remove('success');
+    fp.classList.add('scanning');
+    resetBtn.disabled = true;
+    pctLabel.textContent = 'Scanning';
+    setStatus('Scanning', 'Hold your finger steady on the scanner.');
+    fpLabel.textContent = 'Scanning…';
+    signalV.textContent = 'Good';
+
+    const tick = (now) => {
+      if (!scanning) return;
+      const elapsed = now - scanStart;
+      const progress = Math.min(1, elapsed / SCAN_MS);
+      const eased = 1 - Math.pow(1 - progress, 2);
+      setFill(eased * 85);
+
+      if (elapsed >= SCAN_MS) finishScan();
+      else rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function finishScan() {
+    scanning = false;
+    cancelAnimationFrame(rafId);
+    fp.classList.remove('scanning');
+    fp.classList.add('success');
+    resetBtn.disabled = false;
+
+    const score = generateScore();
+    const bpm = generateBpm();
+    setFill(score);
+    pctLabel.textContent = 'Hydration';
+    bpmV.textContent = bpm + ' bpm';
+
+    let verdict;
+    if (score >= 85) verdict = ['Hydrated', 'Well-hydrated. Keep it up.'];
+    else if (score >= 70) verdict = ['Doing okay', 'Sip some water in the next hour.'];
+    else if (score >= 55) verdict = ['A bit dry', 'Drink a glass of water now.'];
+    else verdict = ['Dehydrated', 'Drink water immediately and reassess.'];
+
+    setStatus(verdict[0], verdict[1]);
+    fpLabel.textContent = 'Scan complete';
+    showToast(`${score}% — ${verdict[0]}`);
+
+    setTimeout(() => fp.classList.remove('success'), 1600);
+  }
+
+  function resetAll() {
+    if (scanning) {
+      scanning = false;
+      cancelAnimationFrame(rafId);
+      fp.classList.remove('scanning');
+    }
+    fp.classList.remove('success');
+    setFill(0);
+    pctEl.textContent = '—';
+    pctLabel.textContent = 'Hydration';
+    signalV.textContent = '—';
+    bpmV.textContent = '—';
+    setStatus('Ready when you are', 'Tap the scanner to check your hydration level.');
+    fpLabel.textContent = 'Place finger to scan';
+    resetBtn.disabled = false;
+    sessionSeed = Math.random();
+  }
+
+  fp.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    startScan();
+  });
+  resetBtn.addEventListener('click', resetAll);
+
+  setFill(0);
+  pctEl.textContent = '—';
+})();
+</script>
+</body>
+</html>
